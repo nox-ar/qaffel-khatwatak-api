@@ -345,37 +345,37 @@
   }
 
   function renderFriends() {
+    ensureSelfOnBoard();
     const list = ranked(state.friendsDay === "yesterday" ? state.friendsYesterday : state.friendsToday);
+    const myLetter = (state.name || "أ").trim().charAt(0) || "أ";
     document.getElementById("screen-friends").innerHTML =
-      '<div class="friends-top">' +
-        '<div class="friends-actions">' +
-          '<div class="count-pill"><span>الأصدقاء</span><span class="n">' + list.length + '</span>' +
-            '<svg width="18" height="18" viewBox="0 0 24 24" fill="#7dd3fc"><circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.3"/><path d="M3.5 18c.4-3 2.5-4.5 5.5-4.5s5.1 1.5 5.5 4.5H3.5z"/></svg>' +
-          '</div>' +
-          '<button class="plus-btn" id="btn-add" aria-label="إضافة صديق">+</button>' +
-        '</div>' +
-        '<div class="sync-chip" id="sync-chip">متزامن تلقائيًا ✓</div>' +
+      '<div class="fr-head">' +
+        '<button class="fr-bell" id="sync-chip" aria-label="مزامنة"><svg width="26" height="26" viewBox="0 0 24 24" fill="#cbd5e1"><path d="M12 22c1.2 0 2.2-1 2.2-2.2H9.8C9.8 21 10.8 22 12 22zm7-6v-5c0-3.1-1.6-5.6-4.5-6.3V4a2.5 2.5 0 0 0-5 0v.7C6.6 5.4 5 7.9 5 11v5l-2 2v1h18v-1l-2-2z"/></svg></button>' +
+        '<div class="fr-myavatar" style="background:' + (state.avatarColor || "#2563eb") + '">' + myLetter + '</div>' +
+      '</div>' +
+      '<div class="fr-toprow">' +
+        '<div class="count-pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="#38bdf8"><circle cx="9" cy="8" r="3.2"/><circle cx="16.5" cy="9" r="2.5"/><path d="M3 19c.5-3.4 2.8-5 6-5s5.5 1.6 6 5H3zm13.5.2c-.2-2.4-1.2-4.2-3-5.3 2.9.2 4.8 1.8 5.3 5.1l-2.3.2z"/></svg><span>الأصدقاء</span><span class="n">' + list.length + '</span></div>' +
+        '<div class="fr-runner">🏃</div>' +
+        '<button class="plus-btn" id="btn-add" aria-label="إضافة صديق">+</button>' +
       '</div>' +
       '<div class="seg" id="friends-seg">' +
         '<button data-day="today" class="' + (state.friendsDay === "today" ? "on" : "") + '">اليوم</button>' +
         '<button data-day="yesterday" class="' + (state.friendsDay === "yesterday" ? "on" : "") + '">أمس</button>' +
       '</div>' +
       '<button class="invite" id="btn-invite">' +
-        '<span>دعوة أصدقاء</span>' +
+        '<span class="invite-link">🔗</span><span>دعوة أصدقاء</span>' +
         '<span class="side">' + icon("share") + '</span>' +
       '</button>' +
       '<div class="board">' +
         list.map(f =>
           '<article class="friend ' + (f.me ? "me" : "") + '">' +
-            '<div class="rank">' + (medalFor(f.rank) || "") + '<small>' + f.rank + '</small></div>' +
-            '<div class="streak-mini"><span class="flame">🔥</span><span>' + f.streak + '</span></div>' +
+            '<div class="rank">' + (medalFor(f.rank) ? '<span class="medal">' + medalFor(f.rank) + '</span>' : '<span class="ranknum">' + f.rank + '</span>') + '</div>' +
             '<div class="avatar" style="background:' + f.color + '">' + f.letter + '<i class="dot"></i></div>' +
             '<div class="fmeta">' +
-              '<div class="fname"><b>' + f.name + '</b>' + (f.me ? '<span class="you">أنت</span>' : "") + '</div>' +
-              '<div class="fsteps">' + fmt(f.steps) + ' <span>خطوة</span></div>' +
-              '<div class="fsync">' + f.synced + '</div>' +
+              '<div class="fname">' + (f.me ? '<span class="you">أنت</span>' : '<span class="streak-mini"><span>' + f.streak + '</span><span class="flame">🔥</span></span>') + '<b>' + f.name + '</b></div>' +
+              '<div class="fsteps"><b>' + fmt(f.steps) + '</b> <span>خطوة</span></div>' +
             '</div>' +
-            '<button class="cheer" data-cheer="' + f.id + '" aria-label="تشجيع">👏</button>' +
+            (f.me ? '' : '<div class="fsync">' + (f.synced || "") + '</div><button class="cheer" data-cheer="' + f.id + '" aria-label="تشجيع"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8"><path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12z"/></svg></button>') +
           '</article>'
         ).join("") +
       '</div>' +
