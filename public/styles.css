@@ -951,3 +951,13 @@ button:focus-visible { outline: 2px solid rgba(125, 211, 252, 0.7); outline-offs
 #screen-friends .you{font-size:13px;padding:2px 10px}
 #screen-friends .synced{font-size:13px}
 #screen-friends .cheer-btn{width:48px;height:48px}
+#screen-friends .board{gap:14px}
+#screen-friends .friend{min-height:96px;padding:14px 16px;border-radius:22px;gap:12px}
+#screen-friends .rank{width:32px}
+#screen-friends .medal{font-size:27px}
+#screen-friends .ranknum{font-size:21px}
+#screen-friends .fmeta{gap:4px}
+#screen-friends .fsteps b{font-size:19px}
+#screen-friends .fsync{font-size:13px}
+#screen-friends .cheer{width:48px;height:48px}
+#screen-friends .seg button{font-size:16px;padding:8px 28px}
