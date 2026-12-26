@@ -1,0 +1,284 @@
+"use strict";
+
+const express = require("express");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+
+const PORT = Number(process.env.PORT) || 3000;
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
+const DATA_FILE = path.join(DATA_DIR, "store.json");
+
+function emptyDb() {
+  return { users: {}, codes: {} };
+}
+
+function loadDb() {
+  try {
+    const raw = fs.readFileSync(DATA_FILE, "utf8");
+    const db = JSON.parse(raw);
+    if (!db.users) db.users = {};
+    if (!db.codes) db.codes = {};
+    return db;
+  } catch (e) {
+    return emptyDb();
+  }
+}
+
+function saveDb(db) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tmp = DATA_FILE + "." + process.pid + "." + Date.now() + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+  fs.renameSync(tmp, DATA_FILE);
+}
+
+let db = loadDb();
+
+function persist() {
+  saveDb(db);
+}
+
+function newCode() {
+  for (let i = 0; i < 50; i++) {
+    const n = crypto.randomInt(0, 10000);
+    const code = "QF-" + String(n).padStart(4, "0");
+    if (!db.codes[code]) return code;
+  }
+  return "QF-" + crypto.randomBytes(3).toString("hex").slice(0, 4).toUpperCase();
+}
+
+function cleanName(name) {
+  const s = String(name || "").trim().slice(0, 40);
+  return s || "مستخدم";
+}
+
+function cleanColor(color) {
+  const s = String(color || "").trim();
+  return /^#[0-9a-fA-F]{6}$/.test(s) ? s : "#3b82f6";
+}
+
+function cleanGoal(goal) {
+  const n = Number(goal);
+  if (!Number.isFinite(n)) return 10000;
+  return Math.max(1000, Math.min(50000, Math.round(n)));
+}
+
+function cleanSteps(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return 0;
+  return Math.max(0, Math.min(200000, Math.round(v)));
+}
+
+function isDate(s) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(s || ""));
+}
+
+function shiftDate(date, days) {
+  const [y, m, d] = date.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return dt.toISOString().slice(0, 10);
+}
+
+function publicUser(u) {
+  return {
+    deviceId: u.deviceId,
+    name: u.name,
+    avatarColor: u.avatarColor,
+    goal: u.goal,
+    inviteCode: u.inviteCode,
+    streak: u.streak || 0,
+    lastSyncedAt: u.lastSyncedAt || null,
+    friends: (u.friends || []).length
+  };
+}
+
+function ensureUser(body) {
+  const deviceId = String(body.deviceId || "").trim();
+  if (!deviceId || deviceId.length > 80) {
+    const err = new Error("deviceId required");
+    err.status = 400;
+    throw err;
+  }
+  let user = db.users[deviceId];
+  if (!user) {
+    const inviteCode = newCode();
+    user = {
+      deviceId,
+      name: cleanName(body.name),
+      avatarColor: cleanColor(body.avatarColor),
+      goal: cleanGoal(body.goal),
+      inviteCode,
+      friends: [],
+      days: {},
+      streak: 0,
+      lastSyncedAt: null,
+      cheersReceived: 0
+    };
+    db.users[deviceId] = user;
+    db.codes[inviteCode] = deviceId;
+  } else {
+    if (body.name != null) user.name = cleanName(body.name);
+    if (body.avatarColor != null) user.avatarColor = cleanColor(body.avatarColor);
+    if (body.goal != null) user.goal = cleanGoal(body.goal);
+    if (!user.days) user.days = {};
+    if (!user.friends) user.friends = [];
+  }
+  return user;
+}
+
+function findByCode(code) {
+  const key = String(code || "").trim().toUpperCase();
+  const id = db.codes[key];
+  return id ? db.users[id] : null;
+}
+
+function relativeSync(iso) {
+  if (!iso) return "لم يتزامن";
+  const diff = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(diff) || diff < 90 * 1000) return "الآن";
+  const mins = Math.round(diff / 60000);
+  if (mins < 60) return "قبل " + mins + " دقائق";
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return "قبل " + hours + " ساعة";
+  const days = Math.round(hours / 24);
+  return "قبل " + days + " يوم";
+}
+
+function entry(user, viewerId, date) {
+  return {
+    id: user.deviceId,
+    code: user.inviteCode,
+    name: user.name,
+    avatarColor: user.avatarColor,
+    color: user.avatarColor,
+    steps: cleanSteps(user.days && user.days[date]),
+    streak: user.streak || 0,
+    lastSyncedAt: user.lastSyncedAt || null,
+    synced: relativeSync(user.lastSyncedAt),
+    cheers: user.cheersReceived || 0,
+    me: user.deviceId === viewerId
+  };
+}
+
+function leaderboardFor(user, date) {
+  const yesterday = shiftDate(date, -1);
+  const ids = [user.deviceId].concat(user.friends || []);
+  const people = [];
+  const seen = new Set();
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const u = db.users[id];
+    if (u) people.push(u);
+  }
+  const today = people.map(u => entry(u, user.deviceId, date)).sort((a, b) => b.steps - a.steps);
+  const yest = people.map(u => entry(u, user.deviceId, yesterday)).sort((a, b) => b.steps - a.steps);
+  return { today, yesterday: yest };
+}
+
+const app = express();
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  if (req.method === "OPTIONS") return res.sendStatus(204);
+  next();
+});
+app.use(express.json({ limit: "64kb" }));
+
+app.get("/health", (req, res) => {
+  res.json({ ok: true });
+});
+
+app.get(["/privacy.html", "/privacy"], (req, res) => {
+  res.sendFile(path.join(__dirname, "privacy.html"));
+});
+
+app.get("/", (req, res) => {
+  res.json({ ok: true, service: "qaffel-khatwatak-api" });
+});
+
+app.post("/api/register", (req, res) => {
+  try {
+    const user = ensureUser(req.body || {});
+    persist();
+    res.json({ ok: true, user: publicUser(user) });
+  } catch (e) {
+    res.status(e.status || 500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post("/api/sync", (req, res) => {
+  try {
+    const body = req.body || {};
+    const date = isDate(body.date) ? body.date : new Date().toISOString().slice(0, 10);
+    const user = ensureUser(body);
+    if (body.todaySteps != null) user.days[date] = cleanSteps(body.todaySteps);
+    if (body.yesterdaySteps != null) user.days[shiftDate(date, -1)] = cleanSteps(body.yesterdaySteps);
+    if (body.streak != null) user.streak = Math.max(0, Math.round(Number(body.streak) || 0));
+    user.lastSyncedAt = new Date().toISOString();
+    persist();
+    res.json({
+      ok: true,
+      user: publicUser(user),
+      leaderboard: leaderboardFor(user, date)
+    });
+  } catch (e) {
+    res.status(e.status || 500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post("/api/friends/add", (req, res) => {
+  try {
+    const body = req.body || {};
+    const deviceId = String(body.deviceId || "").trim();
+    const user = db.users[deviceId];
+    if (!user) return res.status(404).json({ ok: false, error: "user not found" });
+    const friend = findByCode(body.inviteCode);
+    if (!friend) return res.status(404).json({ ok: false, error: "invite code not found" });
+    if (friend.deviceId === user.deviceId) return res.status(400).json({ ok: false, error: "cannot add yourself" });
+    if (!user.friends.includes(friend.deviceId)) user.friends.push(friend.deviceId);
+    if (!friend.friends.includes(user.deviceId)) friend.friends.push(user.deviceId);
+    persist();
+    const date = isDate(body.date) ? body.date : new Date().toISOString().slice(0, 10);
+    res.json({
+      ok: true,
+      user: publicUser(user),
+      friend: publicUser(friend),
+      leaderboard: leaderboardFor(user, date)
+    });
+  } catch (e) {
+    res.status(e.status || 500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post("/api/friends/cheer", (req, res) => {
+  try {
+    const body = req.body || {};
+    const user = db.users[String(body.deviceId || "").trim()];
+    if (!user) return res.status(404).json({ ok: false, error: "user not found" });
+    const friend = findByCode(body.friendCode);
+    if (!friend) return res.status(404).json({ ok: false, error: "friend not found" });
+    if (!(user.friends || []).includes(friend.deviceId) && friend.deviceId !== user.deviceId) {
+      return res.status(403).json({ ok: false, error: "not friends" });
+    }
+    friend.cheersReceived = (friend.cheersReceived || 0) + 1;
+    if (!friend.cheers) friend.cheers = [];
+    friend.cheers.push({ from: user.deviceId, at: new Date().toISOString() });
+    if (friend.cheers.length > 200) friend.cheers = friend.cheers.slice(-200);
+    persist();
+    res.json({ ok: true, cheers: friend.cheersReceived });
+  } catch (e) {
+    res.status(e.status || 500).json({ ok: false, error: e.message });
+  }
+});
+
+app.use((err, req, res, next) => {
+  res.status(400).json({ ok: false, error: "invalid request" });
+});
+
+app.listen(PORT, () => {
+  console.log("qaffel-khatwatak-api listening on " + PORT);
+});
