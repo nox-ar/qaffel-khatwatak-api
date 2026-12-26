@@ -263,6 +263,25 @@ app.post("/api/friends/add", (req, res) => {
   }
 });
 
+
+app.post("/api/friends/add-by-codes", (req, res) => {
+  try {
+    const body = req.body || {};
+    const user = findByCode(body.myCode);
+    if (!user) return res.status(404).json({ ok: false, error: "my code not found" });
+    const friend = findByCode(body.inviteCode);
+    if (!friend) return res.status(404).json({ ok: false, error: "invite code not found" });
+    if (friend.deviceId === user.deviceId) return res.status(400).json({ ok: false, error: "cannot add yourself" });
+    if (!user.friends.includes(friend.deviceId)) user.friends.push(friend.deviceId);
+    if (!friend.friends.includes(user.deviceId)) friend.friends.push(user.deviceId);
+    persist();
+    const date = isDate(body.date) ? body.date : new Date().toISOString().slice(0, 10);
+    res.json({ ok: true, friend: publicUser(friend), leaderboard: leaderboardFor(user, date) });
+  } catch (e) {
+    res.status(e.status || 500).json({ ok: false, error: e.message });
+  }
+});
+
 app.post("/api/friends/cheer", (req, res) => {
   try {
     const body = req.body || {};
