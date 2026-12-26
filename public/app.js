@@ -336,12 +336,48 @@
   function ensureSelfOnBoard() {
     if (preview) return;
     const letter = (state.name || "أ").trim().charAt(0) || "أ";
-    const selfToday = { id: state.deviceId || "me", name: state.name, steps: state.today, streak: state.streak, synced: "الآن", color: state.avatarColor || "#3b82f6", letter, me: true };
+    const selfToday = { id: state.deviceId || "me", name: state.name, steps: state.today, streak: state.streak, synced: "الآن", color: state.avatarColor || "#3b82f6", letter, avatar: state.avatar || "", me: true };
     const yKey = addDays(state.todayDate, -1);
     const selfY = Object.assign({}, selfToday, { steps: stepsOn(yKey), synced: "أمس" });
     if (!state.friendsToday.some(f => f.me)) state.friendsToday = [selfToday].concat(state.friendsToday || []);
     else state.friendsToday.forEach(f => { if (f.me) { f.steps = state.today; f.name = state.name; f.streak = state.streak; } });
     if (!state.friendsYesterday.some(f => f.me)) state.friendsYesterday = [selfY].concat(state.friendsYesterday || []);
+  }
+
+
+  function openProfileEditor() {
+    let picked = state.avatar || "";
+    const letter = (state.name || "أ").trim().charAt(0) || "أ";
+    openModal(
+      '<h3>الاسم والصورة</h3>' +
+      '<div class="pf-edit"><label class="pf-photo" style="background:' + (state.avatarColor || "#2563eb") + '">' +
+        (picked ? '<img id="pf-img" src="' + picked + '" alt="">' : '<span id="pf-letter">' + letter + '</span>') +
+        '<i>✎</i><input type="file" id="pf-file" accept="image/*" hidden></label>' +
+      '<input id="pf-name" maxlength="40" value="' + state.name + '" placeholder="اسمك"></div>' +
+      '<div class="row-btns"><button class="btn ghost" id="pf-cancel">إلغاء</button><button class="btn" id="pf-save">حفظ</button></div>'
+    );
+    document.getElementById("pf-cancel").onclick = closeModal;
+    document.getElementById("pf-file").onchange = function (e) {
+      const file = e.target.files && e.target.files[0]; if (!file) return;
+      const img = new Image();
+      img.onload = function () {
+        const c = document.createElement("canvas"); c.width = c.height = 256;
+        const x = c.getContext("2d"); const s = Math.min(img.width, img.height);
+        x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
+        picked = c.toDataURL("image/jpeg", 0.82);
+        const lab = document.querySelector(".pf-photo");
+        lab.innerHTML = '<img id="pf-img" src="' + picked + '" alt=""><i>✎</i><input type="file" id="pf-file" accept="image/*" hidden>';
+        document.getElementById("pf-file").onchange = arguments.callee;
+      };
+      img.src = URL.createObjectURL(file);
+    };
+    document.getElementById("pf-save").onclick = function () {
+      state.name = document.getElementById("pf-name").value.trim() || state.name;
+      state.avatar = picked;
+      [state.friendsToday, state.friendsYesterday].forEach(list => list.forEach(f => { if (f.me) { f.name = state.name; f.avatar = state.avatar; } }));
+      save(); closeModal(); renderFriends(); syncFriends(true);
+      toast("انحفظ اسمك وصورتك");
+    };
   }
 
   function renderFriends() {
@@ -351,7 +387,7 @@
     document.getElementById("screen-friends").innerHTML =
       '<div class="fr-head">' +
         '<button class="fr-bell" id="sync-chip" aria-label="مزامنة"><svg width="26" height="26" viewBox="0 0 24 24" fill="#cbd5e1"><path d="M12 22c1.2 0 2.2-1 2.2-2.2H9.8C9.8 21 10.8 22 12 22zm7-6v-5c0-3.1-1.6-5.6-4.5-6.3V4a2.5 2.5 0 0 0-5 0v.7C6.6 5.4 5 7.9 5 11v5l-2 2v1h18v-1l-2-2z"/></svg></button>' +
-        '<div class="fr-myavatar" style="background:' + (state.avatarColor || "#2563eb") + '">' + myLetter + '</div>' +
+        '<button class="fr-profile" id="btn-profile"><span class="fr-myavatar" style="background:' + (state.avatarColor || "#2563eb") + '">' + (state.avatar ? '<img src="' + state.avatar + '" alt="">' : myLetter) + '<i class="fr-pen">✎</i></span><span class="fr-ptext"><b>' + state.name + '</b><small>تغيير الاسم والصورة</small></span></button>' +
       '</div>' +
       '<div class="fr-toprow">' +
         '<div class="count-pill"><svg width="24" height="24" viewBox="0 0 24 24" fill="#38bdf8"><circle cx="9" cy="8" r="3.2"/><circle cx="16.5" cy="9" r="2.5"/><path d="M3 19c.5-3.4 2.8-5 6-5s5.5 1.6 6 5H3zm13.5.2c-.2-2.4-1.2-4.2-3-5.3 2.9.2 4.8 1.8 5.3 5.1l-2.3.2z"/></svg><span>الأصدقاء</span><span class="n">' + list.length + '</span></div>' +
@@ -370,7 +406,7 @@
         list.map(f =>
           '<article class="friend ' + (f.me ? "me" : "") + '">' +
             '<div class="rank">' + (medalFor(f.rank) ? '<span class="medal">' + medalFor(f.rank) + '</span>' : '<span class="ranknum">' + f.rank + '</span>') + '</div>' +
-            '<div class="avatar" style="background:' + f.color + '">' + f.letter + '<i class="dot"></i></div>' +
+            '<div class="avatar" style="background:' + f.color + '">' + (f.avatar ? '<img src="' + f.avatar + '" alt="">' : f.letter) + '<i class="dot"></i></div>' +
             '<div class="fmeta">' +
               '<div class="fname">' + (f.me ? '<span class="you">أنت</span>' : '<span class="streak-mini"><span>' + f.streak + '</span><span class="flame">🔥</span></span>') + '<b>' + f.name + '</b></div>' +
               '<div class="fsteps"><b>' + fmt(f.steps) + '</b> <span>خطوة</span></div>' +
@@ -387,6 +423,7 @@
       ruckusAdHTML();
 
     document.getElementById("btn-add").onclick = () => openAddFriend();
+    const bp=document.getElementById("btn-profile"); if(bp) bp.onclick=openProfileEditor;
     bindRuckusAds(document.getElementById("screen-friends"));
     const chip = document.getElementById("sync-chip");
     if (chip) chip.onclick = () => syncFriends();
@@ -936,6 +973,7 @@
           deviceId: state.deviceId,
           name: state.name,
           avatarColor: state.avatarColor || "#3b82f6",
+          avatar: state.avatar || "",
           goal: state.goal
         })
       });
@@ -967,6 +1005,7 @@
           deviceId: state.deviceId,
           name: state.name,
           avatarColor: state.avatarColor || "#3b82f6",
+          avatar: state.avatar || "",
           goal: state.goal,
           date: state.todayDate,
           todaySteps: state.today,
@@ -1045,6 +1084,7 @@
       synced: f.synced || f.lastSynced || "الآن",
       color: f.color || "#3b82f6",
       letter: (f.name || "؟").trim().charAt(0),
+      avatar: f.avatar || "",
       me: !!f.me || f.code === state.inviteCode
     }));
     if (Array.isArray(data.today)) state.friendsToday = mapList(data.today);

@@ -47,6 +47,11 @@ function newCode() {
   return "QF-" + crypto.randomBytes(3).toString("hex").slice(0, 4).toUpperCase();
 }
 
+function cleanAvatar(v) {
+  const s = String(v || "");
+  return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) && s.length < 200000 ? s : "";
+}
+
 function cleanName(name) {
   const s = String(name || "").trim().slice(0, 40);
   return s || "مستخدم";
@@ -85,6 +90,7 @@ function publicUser(u) {
     deviceId: u.deviceId,
     name: u.name,
     avatarColor: u.avatarColor,
+    avatar: u.avatar || "",
     goal: u.goal,
     inviteCode: u.inviteCode,
     streak: u.streak || 0,
@@ -120,6 +126,7 @@ function ensureUser(body) {
   } else {
     if (body.name != null) user.name = cleanName(body.name);
     if (body.avatarColor != null) user.avatarColor = cleanColor(body.avatarColor);
+    if (body.avatar != null) user.avatar = cleanAvatar(body.avatar);
     if (body.goal != null) user.goal = cleanGoal(body.goal);
     if (!user.days) user.days = {};
     if (!user.friends) user.friends = [];
@@ -151,6 +158,7 @@ function entry(user, viewerId, date) {
     code: user.inviteCode,
     name: user.name,
     avatarColor: user.avatarColor,
+    avatar: user.avatar || "",
     color: user.avatarColor,
     steps: cleanSteps(user.days && user.days[date]),
     streak: user.streak || 0,
