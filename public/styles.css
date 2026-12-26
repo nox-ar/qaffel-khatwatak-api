@@ -930,3 +930,24 @@ button:focus-visible { outline: 2px solid rgba(125, 211, 252, 0.7); outline-offs
 .modal{max-height:calc(100dvh - 28px);overflow-y:auto}
 .pf-photo{border:0;font-family:inherit}
 #pf-user,#pf-pass{width:100%;text-align:center;font-size:17px;direction:ltr}
+
+/* Friends exact reference size 2026-12-26 */
+#screen-friends{padding-inline:16px}
+.fr-head{padding:2px 0 14px}
+.fr-myavatar{width:46px;height:46px;font-size:19px}
+.fr-toprow{gap:12px;padding-bottom:14px;margin-bottom:16px}
+#screen-friends .count-pill{height:52px;padding:0 18px;font-size:19px;gap:9px}
+#screen-friends .count-pill .n{width:30px;height:30px;font-size:15px}
+.fr-runner{width:52px;height:52px;font-size:28px}
+#screen-friends .plus-btn{width:52px;height:52px;font-size:28px}
+#screen-friends .seg{margin-bottom:16px}
+#screen-friends .invite{height:54px;padding:0 16px;font-size:19px;border-radius:14px;margin-bottom:18px}
+#screen-friends .friend-row{min-height:96px;padding:14px 16px;border-radius:22px;margin-bottom:14px;gap:12px}
+#screen-friends .avatar{width:54px;height:54px;font-size:23px}
+#screen-friends .avatar .dot{width:14px;height:14px;border-width:2.5px}
+#screen-friends .fname{font-size:17px}
+#screen-friends .fsteps{font-size:16px}
+#screen-friends .streak-mini{font-size:13px;padding:2px 10px}
+#screen-friends .you{font-size:13px;padding:2px 10px}
+#screen-friends .synced{font-size:13px}
+#screen-friends .cheer-btn{width:48px;height:48px}
