@@ -282,6 +282,43 @@ app.post("/api/friends/add-by-codes", (req, res) => {
   }
 });
 
+
+function hashPass(password, salt) {
+  return crypto.scryptSync(String(password), salt, 32).toString("hex");
+}
+function findByUsername(username) {
+  const u = String(username || "").trim().toLowerCase();
+  return Object.values(db.users).find(x => x.username === u) || null;
+}
+app.post("/api/auth/register", (req, res) => {
+  try {
+    const body = req.body || {};
+    const username = String(body.username || "").trim().toLowerCase().slice(0, 30);
+    const password = String(body.password || "");
+    if (!username || password.length < 4) return res.status(400).json({ ok: false, error: "bad credentials" });
+    if (findByUsername(username)) return res.status(409).json({ ok: false, error: "username taken" });
+    const user = ensureUser(body);
+    user.username = username;
+    user.passSalt = crypto.randomBytes(16).toString("hex");
+    user.passHash = hashPass(password, user.passSalt);
+    if (body.avatar != null) user.avatar = cleanAvatar(body.avatar);
+    persist();
+    res.json({ ok: true, user: publicUser(user) });
+  } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); }
+});
+app.post("/api/auth/login", (req, res) => {
+  try {
+    const body = req.body || {};
+    const user = findByUsername(body.username);
+    if (!user || !user.passHash) return res.status(404).json({ ok: false, error: "user not found" });
+    const given = Buffer.from(hashPass(body.password || "", user.passSalt), "hex");
+    const real = Buffer.from(user.passHash, "hex");
+    if (given.length !== real.length || !crypto.timingSafeEqual(given, real))
+      return res.status(401).json({ ok: false, error: "wrong password" });
+    res.json({ ok: true, user: publicUser(user) });
+  } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); }
+});
+
 app.post("/api/friends/cheer", (req, res) => {
   try {
     const body = req.body || {};

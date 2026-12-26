@@ -350,32 +350,58 @@
     const letter = (state.name || "أ").trim().charAt(0) || "أ";
     openModal(
       '<h3>الاسم والصورة</h3>' +
-      '<div class="pf-edit"><label class="pf-photo" style="background:' + (state.avatarColor || "#2563eb") + '">' +
-        (picked ? '<img id="pf-img" src="' + picked + '" alt="">' : '<span id="pf-letter">' + letter + '</span>') +
-        '<i>✎</i><input type="file" id="pf-file" accept="image/*" hidden></label>' +
-      '<input id="pf-name" maxlength="40" value="' + state.name + '" placeholder="اسمك"></div>' +
+      '<div class="pf-edit"><button type="button" class="pf-photo" id="pf-photo" style="background:' + (state.avatarColor || "#2563eb") + '">' +
+        '<img id="pf-img" alt="" style="display:' + (picked ? "block" : "none") + '"' + (picked ? ' src="' + picked + '"' : "") + '>' +
+        '<span id="pf-letter" style="display:' + (picked ? "none" : "block") + '">' + letter + '</span><i>✎</i></button>' +
+      '<input type="file" id="pf-file" accept="image/*" style="display:none">' +
+      '<input id="pf-name" maxlength="40" value="' + state.name + '" placeholder="اسمك">' +
+      '<input id="pf-user" maxlength="30" autocomplete="username" value="' + (state.username || "") + '" placeholder="يوزر الحساب">' +
+      '<input id="pf-pass" type="password" autocomplete="current-password" placeholder="كلمة المرور">' +
+      '<div class="row-btns"><button class="btn ghost" id="pf-login">تسجيل دخول</button><button class="btn ghost" id="pf-register">إنشاء حساب</button></div></div>' +
       '<div class="row-btns"><button class="btn ghost" id="pf-cancel">إلغاء</button><button class="btn" id="pf-save">حفظ</button></div>'
     );
-    document.getElementById("pf-cancel").onclick = closeModal;
-    document.getElementById("pf-file").onchange = function (e) {
-      const file = e.target.files && e.target.files[0]; if (!file) return;
-      const img = new Image();
-      img.onload = function () {
-        const c = document.createElement("canvas"); c.width = c.height = 256;
-        const x = c.getContext("2d"); const s = Math.min(img.width, img.height);
-        x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
-        picked = c.toDataURL("image/jpeg", 0.82);
-        const lab = document.querySelector(".pf-photo");
-        lab.innerHTML = '<img id="pf-img" src="' + picked + '" alt=""><i>✎</i><input type="file" id="pf-file" accept="image/*" hidden>';
-        document.getElementById("pf-file").onchange = arguments.callee;
+    const file = document.getElementById("pf-file");
+    document.getElementById("pf-photo").onclick = function () { file.click(); };
+    file.onchange = function () {
+      const f = file.files && file.files[0]; if (!f) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const img = new Image();
+        img.onload = function () {
+          const c = document.createElement("canvas"); c.width = c.height = 256;
+          const x = c.getContext("2d"); const s = Math.min(img.width, img.height);
+          x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
+          picked = c.toDataURL("image/jpeg", 0.82);
+          const im = document.getElementById("pf-img"); im.src = picked; im.style.display = "block";
+          document.getElementById("pf-letter").style.display = "none";
+        };
+        img.src = reader.result;
       };
-      img.src = URL.createObjectURL(file);
+      reader.readAsDataURL(f);
     };
+    async function auth(path, okMsg) {
+      const username = document.getElementById("pf-user").value.trim();
+      const password = document.getElementById("pf-pass").value;
+      if (!username || !password) { toast("اكتب اليوزر وكلمة المرور"); return; }
+      try {
+        const r = await fetch(API_BASE + path, { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password, deviceId: state.deviceId, name: state.name, avatar: picked }) });
+        const d = await r.json();
+        if (!d.ok) { toast(d.error === "username taken" ? "اليوزر مأخوذ" : d.error === "wrong password" ? "كلمة المرور غلط" : d.error === "user not found" ? "اليوزر مو موجود، أنشئ حساب" : "ما ضبط، حاول مرة ثانية"); return; }
+        state.username = username;
+        if (d.user) { state.deviceId = d.user.deviceId; state.inviteCode = d.user.inviteCode; if (d.user.name) state.name = d.user.name; if (d.user.avatar) state.avatar = d.user.avatar; }
+        save(); closeModal(); renderFriends(); syncFriends();
+        toast(okMsg);
+      } catch (e) { toast("ما وصل للسيرفر، حاول مرة ثانية"); }
+    }
+    document.getElementById("pf-register").onclick = function () { auth("/api/auth/register", "انشأ حسابك وانحفظ"); };
+    document.getElementById("pf-login").onclick = function () { auth("/api/auth/login", "سجلت دخولك"); };
+    document.getElementById("pf-cancel").onclick = closeModal;
     document.getElementById("pf-save").onclick = function () {
       state.name = document.getElementById("pf-name").value.trim() || state.name;
       state.avatar = picked;
       [state.friendsToday, state.friendsYesterday].forEach(list => list.forEach(f => { if (f.me) { f.name = state.name; f.avatar = state.avatar; } }));
-      save(); closeModal(); renderFriends(); syncFriends(true);
+      save(); closeModal(); renderFriends(); syncFriends();
       toast("انحفظ اسمك وصورتك");
     };
   }

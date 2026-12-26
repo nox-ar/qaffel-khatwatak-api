@@ -924,3 +924,9 @@ button:focus-visible { outline: 2px solid rgba(125, 211, 252, 0.7); outline-offs
 .pf-photo img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .pf-photo i{position:absolute;bottom:2px;left:2px;width:32px;height:32px;border-radius:50%;background:#38bdf8;color:#0a1626;font-size:16px;font-style:normal;display:grid;place-items:center;border:3px solid #0f2238}
 #pf-name{width:100%;text-align:center;font-size:18px}
+
+/* Profile editor fixes 2026-12-26 */
+.modal-wrap{align-items:flex-start!important;overflow-y:auto;padding-top:calc(env(safe-area-inset-top,0px) + 14px)}
+.modal{max-height:calc(100dvh - 28px);overflow-y:auto}
+.pf-photo{border:0;font-family:inherit}
+#pf-user,#pf-pass{width:100%;text-align:center;font-size:17px;direction:ltr}
