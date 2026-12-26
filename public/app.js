@@ -1163,5 +1163,14 @@
     }
   }
 
+
+  (function splashNda() {
+    var d = document.createElement("div");
+    d.id = "splash-nda";
+    d.innerHTML = '<div class="splash-nda-card">التطبيق ده<br>عشان ندى الجربوعة<br><span>( تنحف )</span></div>';
+    document.body.appendChild(d);
+    setTimeout(function () { d.classList.add("hide"); setTimeout(function () { d.remove(); }, 400); }, 5000);
+  })();
+
   boot();
 })();
