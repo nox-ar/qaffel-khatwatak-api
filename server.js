@@ -178,6 +178,7 @@ function leaderboardFor(user, date) {
 }
 
 const app = express();
+app.use("/ui", express.static(path.join(__dirname, "public"), { maxAge: 0, setHeaders: (res) => res.setHeader("Cache-Control", "no-store") }));
 app.disable("x-powered-by");
 app.use((req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
