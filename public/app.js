@@ -384,7 +384,7 @@
       const password = document.getElementById("pf-pass").value;
       if (!username || !password) { toast("اكتب اليوزر وكلمة المرور"); return; }
       try {
-        const r = await fetch(API_BASE + path, { method: "POST", headers: { "Content-Type": "application/json" },
+        const r = await fetch(apiBase() + path, { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ username, password, deviceId: state.deviceId, name: state.name, avatar: picked }) });
         const d = await r.json();
         if (!d.ok) { toast(d.error === "username taken" ? "اليوزر مأخوذ" : d.error === "wrong password" ? "كلمة المرور غلط" : d.error === "user not found" ? "اليوزر مو موجود، أنشئ حساب" : "ما ضبط، حاول مرة ثانية"); return; }
