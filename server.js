@@ -34,8 +34,63 @@ function saveDb(db) {
 
 let db = loadDb();
 
+// تخزين دائم: Upstash Redis عبر REST إذا توفرت متغيراته، وإلا ملف محلي.
+const REDIS_URL = String(process.env.UPSTASH_REDIS_REST_URL || "").replace(/\/$/, "");
+const REDIS_TOKEN = String(process.env.UPSTASH_REDIS_REST_TOKEN || "");
+const REDIS_KEY = "qaffel:db:v1";
+let persistTimer = null;
+let persistInFlight = false;
+let persistQueued = false;
+
+async function redisCmd(args) {
+  const r = await fetch(REDIS_URL, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + REDIS_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+  });
+  if (!r.ok) throw new Error("redis " + r.status);
+  return r.json();
+}
+
+async function loadRemoteDb() {
+  if (!REDIS_URL || !REDIS_TOKEN) return false;
+  try {
+    const out = await redisCmd(["GET", REDIS_KEY]);
+    if (out && out.result) {
+      const parsed = JSON.parse(out.result);
+      if (parsed && typeof parsed === "object") {
+        if (!parsed.users) parsed.users = {};
+        if (!parsed.codes) parsed.codes = {};
+        db = parsed;
+        console.log("loaded db from redis, users=" + Object.keys(db.users).length);
+        return true;
+      }
+    }
+    console.log("redis empty, starting with local db and seeding redis");
+    await redisCmd(["SET", REDIS_KEY, JSON.stringify(db)]);
+    return true;
+  } catch (e) {
+    console.error("redis load failed:", e.message);
+    return false;
+  }
+}
+
 function persist() {
   saveDb(db);
+  if (!REDIS_URL || !REDIS_TOKEN) return;
+  if (persistTimer) return;
+  persistTimer = setTimeout(async () => {
+    persistTimer = null;
+    if (persistInFlight) { persistQueued = true; return; }
+    persistInFlight = true;
+    try {
+      await redisCmd(["SET", REDIS_KEY, JSON.stringify(db)]);
+    } catch (e) {
+      console.error("redis persist failed:", e.message);
+    }
+    persistInFlight = false;
+    if (persistQueued) { persistQueued = false; persist(); }
+  }, 300);
 }
 
 function newCode() {
@@ -344,6 +399,8 @@ app.use((err, req, res, next) => {
   res.status(400).json({ ok: false, error: "invalid request" });
 });
 
-app.listen(PORT, () => {
-  console.log("qaffel-khatwatak-api listening on " + PORT);
+loadRemoteDb().finally(() => {
+  app.listen(PORT, () => {
+    console.log("qaffel-khatwatak-api listening on " + PORT);
+  });
 });
