@@ -454,7 +454,7 @@
     const chip = document.getElementById("sync-chip");
     if (chip) chip.onclick = () => syncFriends();
     document.getElementById("btn-invite").onclick = () => {
-      const text = "أضفني في قفّل خطواتك. كود الدعوة: " + (state.inviteCode || "");
+      const text = "أضفني في قفّل خطواتك بضغطة: https://qaffel-khatwatak-api.onrender.com/ui/?add=" + (state.inviteCode || "");
       try {
         if (window.AndroidBridge && typeof window.AndroidBridge.shareInvite === "function") {
           window.AndroidBridge.shareInvite(text);
@@ -899,7 +899,7 @@
       catch (e) { toast(state.inviteCode); }
     };
     document.getElementById("inv-share").onclick = async () => {
-      const text = "أضفني في قفّل خطواتك. كود الدعوة: " + state.inviteCode;
+      const text = "أضفني في قفّل خطواتك بضغطة: https://qaffel-khatwatak-api.onrender.com/ui/?add=" + state.inviteCode;
       try {
         if (window.AndroidBridge && typeof window.AndroidBridge.shareInvite === "function") {
           window.AndroidBridge.shareInvite(text);
@@ -1225,7 +1225,29 @@
     ensureTick();
     if (!preview) {
       pullNativeSteps();
-      registerUser().then(() => syncFriends());
+      const addParam = new URLSearchParams(location.search).get("add");
+      const hadAccount = !!state.inviteCode;
+      registerUser().then(async () => {
+        if (addParam && addParam.toUpperCase() !== String(state.inviteCode || "").toUpperCase()) {
+          if (hadAccount) {
+            await addFriendByCode(addParam.toUpperCase());
+            setTab("friends");
+          } else {
+            const c = addParam.toUpperCase();
+            openModal(
+              '<h3>دعوة صديق</h3>' +
+              '<p class="hint">انسخ الكود، وافتح تطبيق قفّل خطواتك، والصقه في إضافة صديق</p>' +
+              '<div class="code">' + c + '</div>' +
+              '<div class="row"><button class="primary" id="inv-link-copy">نسخ الكود</button></div>');
+            document.getElementById("inv-link-copy").onclick = async () => {
+              try { await navigator.clipboard.writeText(c); toast("تم نسخ الكود"); }
+              catch (e) { toast(c); }
+            };
+          }
+          try { history.replaceState(null, "", location.pathname); } catch (e) {}
+        }
+        syncFriends();
+      });
     }
   }
 
